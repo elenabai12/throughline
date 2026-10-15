@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from pydantic import BaseModel, Field
 from ollama import chat as ollama_chat
+from mental_model_validation import validate_mental_model
 
 import gradio as gr
 from openai import AsyncOpenAI
@@ -477,12 +478,36 @@ def respond(message, history):
 
     print("[TIMING] Starting extraction...", flush=True)
 
+    
     try:
+        # Extract the current mental model.
         current_model = extract_current_mental_model(
             message, answer
         )
 
+        # Validate the extracted content.
+        warnings = validate_mental_model(current_model)
+
+        if warnings:
+            print(
+                "[VALIDATION] Issues detected:",
+                flush=True,
+            )
+
+            for warning in warnings:
+                print(
+                    f"  - {warning}",
+                    flush=True,
+                )
+        else:
+            print(
+                "[VALIDATION] No structural issues detected.",
+                flush=True,
+            )
+
+        # Render the sidebar as usual.
         sidebar = render_sidebar(current_model)
+
 
     except Exception as error:
         print(
