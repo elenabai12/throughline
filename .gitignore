@@ -10,3 +10,12 @@ concept_map*.json
 *.db
 *.db-*
 .env.*
+
+
+# Local VS Code settings
+.vscode/
+
+# Older app versions and backups
+app_before_tools.py
+app_phase1_backup.py
+app_v1.py
