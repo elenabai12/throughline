@@ -5,6 +5,9 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 from ollama import chat as ollama_chat
 from mental_model_validation import validate_mental_model
+from phase2_render import render_logic_flow
+from phase2_schema import LogicFlow
+
 
 import gradio as gr
 from openai import AsyncOpenAI
@@ -81,6 +84,7 @@ class MentalModel(BaseModel):
     notations: list[Notation]
     concepts: list[Concept]
     formulas: list[Formula]
+    logic_flow: LogicFlow | None = None
 
 
 @function_tool
@@ -315,19 +319,21 @@ def render_formulas(items):
 
 
 def render_sidebar(data=None):
-    """Render only the current question's mental model."""
+    """Render the current question's mental model."""
 
     if data is None:
         return (
             "*Ask a question to see relevant notations.*",
             "*Relevant concepts will appear here.*",
             "*Related formulas will appear here.*",
+            "*Conceptual relationships will appear here.*",
         )
 
     return (
         render_notations(data["notations"]),
         render_concepts(data["concepts"]),
         render_formulas(data["formulas"]),
+        render_logic_flow(data.get("logic_flow")),
     )
 
 
@@ -389,6 +395,69 @@ FORMULAS (maximum 2):
   defining equations when they are standard and relevant.
 - Do not return partial formulas or isolated symbols.
 
+LOGIC FLOW — CONCEPTUAL RELATIONSHIPS:
+
+Your goal is to reconstruct the CORE LOGICAL FLOW
+needed to understand the student's current question.
+
+1. Identify the main concept, comparison, or equation
+   that the student is trying to understand.
+
+2. Identify the essential concepts needed to explain
+   HOW or WHY the main concept or equation works.
+
+3. Represent these as nodes and directed relationships.
+
+4. Include prerequisite-to-prerequisite connections
+   whenever they explain an essential intermediate
+   reasoning step.
+
+5. Include prerequisite-to-main-concept connections
+   when they explain how the main concept arises.
+
+6. Connect concepts to formulas when the formula
+   defines or mathematically expresses the concept.
+
+7. Every relationship must explain a meaningful
+   logical dependency, mathematical role, or contrast.
+   Provide a short, specific rationale.
+
+8. The logic flow can be a chain, a branching structure,
+   or several prerequisites converging on one concept.
+   Choose the structure that matches the reasoning.
+   Do not force a particular number of nodes or edges.
+
+9. Exclude tangential concepts and redundant connections.
+   Do not invent relationships to fill the sidebar.
+
+10. Distinguish definitions from derivations.
+    Do not claim an equation was derived from a theorem
+    when it is actually a definition or modeling choice.
+
+LOGIC FLOW SCHEMA RULES:
+
+- Set focus_id to the id of the central focus node.
+- Exactly that node should have role "focus".
+- Other nodes use role "prerequisite" or "supporting".
+- Node kind must be "concept" or "formula".
+- Formula nodes must include nonempty LaTeX.
+- Each node id must be unique, lowercase, and use
+  letters, numbers, or underscores; start with a letter.
+- Every source_id and target_id must reference an
+  existing node.
+- Relationships must use only these types:
+  prerequisite_for, used_in, defined_by, estimates,
+  special_case_of, contrasts_with.
+- For defined_by, the source is the concept and
+  the target must be a formula node.
+- Use null for logic_flow if no meaningful logical
+  relationships are needed.
+- When a logic flow exists, return focus_id, nodes,
+  and relationships matching the schema.
+- Do not copy the tutor explanation into relationship
+  rationales.
+
+
 GENERAL RULES:
 - Prefer fewer, highly relevant items over many items.
 - Order items from most important to least important.
@@ -411,7 +480,7 @@ GENERAL RULES:
         options={
             "temperature": 0,
             "num_ctx": 4096,
-            "num_predict": 700,
+            "num_predict": 1200,
         },
     )
 
@@ -469,6 +538,7 @@ def respond(message, history):
         "*Extracting notations...*",
         "*Identifying relevant concepts...*",
         "*Finding relevant formulas...*",
+        "*Building conceptual relationships...*",
     )
 
     yield "", updated_history, *pending_sidebar
@@ -520,6 +590,7 @@ def respond(message, history):
             "*Unable to extract notations.*",
             "*Unable to extract concepts.*",
             "*Unable to extract formulas.*",
+            "*Unable to extract conceptual relationships.*",
         )
 
     extraction_time = time.perf_counter() - extraction_start
@@ -546,6 +617,7 @@ def respond(message, history):
 initial_notations = "*Ask a question to see relevant notations.*"
 initial_concepts = "*Relevant concepts will appear here.*"
 initial_formulas = "*Related formulas will appear here.*"
+initial_relationships = "*Conceptual relationships will appear here.*"
 
 
 SIDEBAR_CSS = """
@@ -571,7 +643,8 @@ SIDEBAR_CSS = """
 /* Space above and below section headings */
 #notations-heading,
 #concepts-heading,
-#formulas-heading {
+#formulas-heading,
+#relationships-heading {
     margin-top: 22px !important;
     margin-bottom: 10px !important;
 }
@@ -642,6 +715,12 @@ with gr.Blocks(title="AI Study Tutor") as demo:
                 latex_delimiters=LATEX_DELIMITERS,
             )
 
+            gr.Markdown("### Conceptual Relationships",elem_id="relationships-heading",)
+            relationships_display = gr.Markdown(
+                initial_relationships,
+                latex_delimiters=LATEX_DELIMITERS,
+            )
+
     inputs = [message, chat]
 
     outputs = [
@@ -650,6 +729,7 @@ with gr.Blocks(title="AI Study Tutor") as demo:
         notations_display,
         concepts_display,
         formulas_display,
+        relationships_display
     ]
 
     message.submit(
