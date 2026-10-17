@@ -1,8 +1,10 @@
 
 import json
 import time
+import os
+from dotenv import load_dotenv
 from pathlib import Path
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from ollama import chat as ollama_chat
 from mental_model_validation import validate_mental_model
 from phase2_render import render_logic_flow
@@ -10,7 +12,7 @@ from phase2_schema import LogicFlow
 
 
 import gradio as gr
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, OpenAI
 from agents import (
     Agent,
     Runner,
@@ -33,6 +35,7 @@ LATEX_DELIMITERS = [
 # ---------------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 CONCEPT_FILE = BASE_DIR / "concept_map_v2.json"
 
 CATEGORIES = ("notations", "concepts", "formulas")
@@ -135,15 +138,60 @@ def save_mental_model(
 
 set_tracing_disabled(True)
 
-local_client = AsyncOpenAI(
-    base_url="http://localhost:11434/v1",
-    api_key="ollama",
+EXTRACTOR_PROVIDER = os.getenv(
+    "EXTRACTOR_PROVIDER", "ollama"
+).strip().lower()
+
+if EXTRACTOR_PROVIDER not in ("ollama", "nebius"):
+    raise ValueError(
+        f"Unsupported extractor provider: {EXTRACTOR_PROVIDER}"
+    )
+
+TUTOR_PROVIDER = os.getenv(
+    "TUTOR_PROVIDER", "ollama"
+).strip().lower()
+
+if TUTOR_PROVIDER == "nebius":
+    api_key = os.getenv("NEBIUS_API_KEY")
+
+    if not api_key:
+        raise RuntimeError(
+            "NEBIUS_API_KEY is missing from .env"
+        )
+
+    tutor_client = AsyncOpenAI(
+        base_url=(
+            "https://api.tokenfactory.us-central1.nebius.com/v1/"
+        ),
+        api_key=api_key,
+        timeout=60.0,
+    )
+
+    tutor_model_name = "nvidia/nemotron-3-super-120b-a12b"
+
+elif TUTOR_PROVIDER == "ollama":
+    tutor_client = AsyncOpenAI(
+        base_url="http://localhost:11434/v1",
+        api_key="ollama",
+    )
+
+    tutor_model_name = "qwen3:8b"
+
+else:
+    raise ValueError(
+        f"Unsupported tutor provider: {TUTOR_PROVIDER}"
+    )
+
+tutor_model = OpenAIChatCompletionsModel(
+    model=tutor_model_name,
+    openai_client=tutor_client,
 )
 
-local_model = OpenAIChatCompletionsModel(
-    model="qwen3:8b",
-    openai_client=local_client,
+print(
+    f"[CONFIG] Tutor provider: {TUTOR_PROVIDER}",
+    flush=True,
 )
+
 
 
 # ---------------------------------------
@@ -243,12 +291,12 @@ FORMATTING:
 tutor = Agent(
     name="Study Tutor",
     instructions=TUTOR_INSTRUCTIONS,
-    model=local_model,
+    model=tutor_model,
 )
 
 
 session = SQLiteSession(
-    "tutor_phase1_concise_test",
+    "nebius_hackathon_test",
     str(BASE_DIR / "tutor_history.db"),
 )
 
@@ -329,11 +377,17 @@ def render_sidebar(data=None):
             "*Conceptual relationships will appear here.*",
         )
 
+    relationships = (
+    "*Conceptual relationships could not be validated.*"
+    if data.get("_logic_flow_invalid")
+    else render_logic_flow(data.get("logic_flow"))
+)
+
     return (
         render_notations(data["notations"]),
         render_concepts(data["concepts"]),
         render_formulas(data["formulas"]),
-        render_logic_flow(data.get("logic_flow")),
+        relationships,
     )
 
 
@@ -344,9 +398,8 @@ def extract_current_mental_model(question, answer):
     print("STARTING STRUCTURED EXTRACTION", flush=True)
 
     
-    response = ollama_chat(
-        model="qwen3:8b",
-        messages=[
+    
+    messages=[
             {
                 "role": "system",
                 "content": r"""
@@ -474,22 +527,108 @@ GENERAL RULES:
                     f"Tutor explanation:\n{answer}"
                 ),
             },
-        ],
-        format=MentalModel.model_json_schema(),
-        think=False,
-        options={
-            "temperature": 0,
-            "num_ctx": 4096,
-            "num_predict": 1200,
-        },
+        
+    ]
+
+    if EXTRACTOR_PROVIDER == "nebius":
+        client = OpenAI(
+            base_url=(
+                "https://api.tokenfactory.us-central1.nebius.com/v1/"
+            ),
+            api_key=os.environ["NEBIUS_API_KEY"],
+            timeout=90.0,
+            max_retries=0,
+        )
+
+        response = client.chat.completions.create(
+            model="nvidia/nemotron-3-super-120b-a12b",
+            messages=messages,
+            response_format={
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "throughline_mental_model",
+                    "schema": MentalModel.model_json_schema(),
+                },
+            },
+            temperature=0,
+            max_tokens=4000,
+        )
+
+        choice = response.choices[0]
+
+        if choice.finish_reason != "stop" or not choice.message.content:
+            raise RuntimeError(
+                f"Nebius extraction incomplete: {choice.finish_reason}"
+            )
+
+        raw_content = choice.message.content
+
+        if response.usage:
+            print(
+                f"[NEBIUS] Extraction tokens: "
+                f"{response.usage.total_tokens}",
+                flush=True,
+            )
+
+    else:
+        response = ollama_chat(
+            model="qwen3:8b",
+            messages=messages,
+            format=MentalModel.model_json_schema(),
+            think=False,
+            options={
+                "temperature": 0,
+                "num_ctx": 4096,
+                "num_predict": 1200,
+            },
+        )
+
+        raw_content = response.message.content or ""
+
+    try:
+        mental_model = MentalModel.model_validate_json(
+        raw_content
     )
 
-    # Validate the model's response against our schema.
-    mental_model = MentalModel.model_validate_json(
-        response.message.content
+        return mental_model.model_dump()
+
+    except ValidationError as error:
+
+        errors = error.errors()
+
+    # Only recover if ALL errors involve logic_flow.
+    if not errors or not all(
+        item["loc"][0] == "logic_flow"
+        for item in errors
+    ):
+        raise
+
+    print(
+        "[VALIDATION] Logic flow invalid. "
+        "Preserving other sections.",
+        flush=True,
     )
 
-    return mental_model.model_dump()
+    for item in errors:
+        print(
+            f"  - {item['loc']}: {item['msg']}",
+            flush=True,
+        )
+
+    # Parse the response and remove only the invalid flow.
+    partial_data = json.loads(raw_content)
+    partial_data["logic_flow"] = None
+
+    # Validate the remaining sections independently.
+    mental_model = MentalModel.model_validate(
+        partial_data
+    )
+
+    result = mental_model.model_dump()
+    result["_logic_flow_invalid"] = True
+
+    return result
+
 
 
 
