@@ -4,7 +4,7 @@ Use independently of app.py: no Gradio, Ollama, or Nebius dependencies.
 Render relations by concept/formula IDs; formula LaTeX lives only in formulas.
 """
 
-from phase2_canonical import MentalModelV2, resolved_relationships
+from phase2_canonical import MentalModelV2
 
 RELATION_LABELS = {
     "prerequisite_for": "Prerequisite for",
@@ -36,7 +36,7 @@ def render_canonical_sidebar(data: MentalModelV2 | dict) -> tuple[str, str, str,
 
     notations = "\n\n".join(
         f"- ${n.symbol}$ — {n.meaning}" for n in model.notations
-    ) or "*No notations needed for this question.*"
+    ) or "*No notations extracted.*"
 
     prerequisites = "\n\n".join(
         f"**{c.name}** — {c.explanation}"
@@ -49,10 +49,19 @@ def render_canonical_sidebar(data: MentalModelV2 | dict) -> tuple[str, str, str,
         for f in model.formulas
     ) or "*No key formulas needed for this question.*"
 
+    shared_names = {c.name for c in model.concepts} & {f.name for f in model.formulas}
+    labels = {
+        c.id: c.name + (" (concept)" if c.name in shared_names else "")
+        for c in model.concepts
+    }
+    labels.update({
+        f.id: f.name + (" (formula)" if f.name in shared_names else "")
+        for f in model.formulas
+    })
     relationships = "\n\n".join(
-        f"**{link['source']} → {link['target']}**  \n"
-        f"*{RELATION_LABELS[link['type']]}* — {link['rationale']}"
-        for link in resolved_relationships(model)
+        f"**{labels[link.source_id]} → {labels[link.target_id]}**  \n"
+        f"*{RELATION_LABELS[link.type]}* — {link.rationale}"
+        for link in model.relationships
     ) or "*No essential conceptual relationships identified for this question.*"
 
     return notations, prerequisites, formulas, relationships

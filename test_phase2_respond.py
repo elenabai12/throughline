@@ -12,13 +12,15 @@ from io import StringIO
 import json
 from pathlib import Path
 import time
+import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, sentinel
+from unittest.mock import Mock, patch, sentinel
 
 from mental_model_validation import validate_mental_model
 from phase2_canonical import MentalModelV2
 from phase2_live_adapter import parse_canonical_extraction, render_live_sidebar
+from extraction_diagnostics import parse_with_diagnostics
 from test_phase2_canonical import example_model
 
 
@@ -52,6 +54,11 @@ class CanonicalRespondTests(unittest.TestCase):
         )
 
     def setUp(self):
+        diagnostic_setting = patch.dict(
+            "os.environ", {"THROUGHLINE_EXTRACTION_DIAGNOSTICS": "0"}
+        )
+        diagnostic_setting.start()
+        self.addCleanup(diagnostic_setting.stop)
         # Keep timing/validation logs out of the test runner's results.
         output = redirect_stdout(StringIO())
         output.__enter__()
@@ -90,6 +97,7 @@ class CanonicalRespondTests(unittest.TestCase):
             "time": time,
             "MentalModelV2": MentalModelV2,
             "parse_canonical_extraction": parse_canonical_extraction,
+            "parse_with_diagnostics": parse_with_diagnostics,
             "render_live_sidebar": render_live_sidebar,
             "validate_mental_model": validate_mental_model,
             "EXTRACTOR_PROVIDER": provider,
@@ -160,6 +168,20 @@ class CanonicalRespondTests(unittest.TestCase):
                 self.assertIn("This equation defines the expected loss.", final[5])
                 latex = example_model()["formulas"][0]["latex"]
                 self.assertEqual("\n".join(final[2:]).count(latex), 1)
+
+    def test_enabled_diagnostics_match_the_actual_formula_sidebar(self):
+        for provider in ("ollama", "nebius"):
+            with self.subTest(provider=provider), tempfile.TemporaryDirectory() as directory:
+                evidence = Path(directory) / "evidence"
+                with patch("extraction_diagnostics.DIAGNOSTICS_DIR", evidence), \
+                     patch.dict("os.environ", {"THROUGHLINE_EXTRACTION_DIAGNOSTICS": "1"}):
+                    app = self.make_app(provider)
+                    final = self.final_update(app, self.first_update(app))
+                record_path, = evidence.glob("*.json")
+                record = json.loads(record_path.read_text(encoding="utf-8"))
+                self.assertEqual(json.loads(record["raw_response"]), example_model())
+                self.assertEqual(record["parsed_notations"], example_model()["notations"])
+                self.assertEqual(record["formula_markdown"], final[4])
 
     def test_invalid_relationships_preserve_answer_and_valid_sections(self):
         for provider in ("ollama", "nebius"):
