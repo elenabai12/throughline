@@ -289,7 +289,7 @@ tutor = Agent(
 
 
 session = SQLiteSession(
-    "canonical_trial_session",
+    os.getenv("THROUGHLINE_SESSION_ID", "canonical_trial_session"),
     str(BASE_DIR / "tutor_history.db"),
 )
 

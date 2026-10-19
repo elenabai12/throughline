@@ -6,9 +6,11 @@ No network requests, keys, or user data are needed.
 
 import ast
 import json
+import os
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from phase2_canonical import MentalModelV2
 from phase2_live_adapter import parse_canonical_extraction, render_live_sidebar
@@ -16,6 +18,35 @@ from test_phase2_canonical import example_model
 
 
 class AppWiringTests(unittest.TestCase):
+    def test_session_id_defaults_or_uses_environment_override(self):
+        path = Path(__file__).with_name("app_canonical.py")
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        assignments = [
+            node for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "session"
+                    for target in node.targets)
+        ]
+        self.assertEqual(len(assignments), 1)
+        code = compile(ast.Module(body=assignments, type_ignores=[]), str(path), "exec")
+        for environment, expected in (
+            ({}, "canonical_trial_session"),
+            ({"THROUGHLINE_SESSION_ID": "pilot-q02-unique"}, "pilot-q02-unique"),
+        ):
+            with self.subTest(environment=environment):
+                session_factory = Mock()
+                namespace = {
+                    "os": os,
+                    "BASE_DIR": path.parent,
+                    "SQLiteSession": session_factory,
+                }
+                with patch.dict(os.environ, environment, clear=True):
+                    exec(code, namespace)
+                session_factory.assert_called_once_with(
+                    expected, str(path.parent / "tutor_history.db")
+                )
+                self.assertIs(namespace["session"], session_factory.return_value)
+
     def test_nebius_schema_and_sidebar_are_canonical(self):
         tree = ast.parse(Path(__file__).with_name("app_canonical.py").read_text(encoding="utf-8"))
         functions = [
