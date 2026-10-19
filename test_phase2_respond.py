@@ -22,6 +22,7 @@ from phase2_canonical import MentalModelV2
 from phase2_live_adapter import parse_canonical_extraction, render_live_sidebar
 from extraction_diagnostics import parse_with_diagnostics
 from test_phase2_canonical import example_model
+from test_extraction_contract import reported_q02_failure_cases
 
 
 class CanonicalRespondTests(unittest.TestCase):
@@ -182,6 +183,35 @@ class CanonicalRespondTests(unittest.TestCase):
                 self.assertEqual(json.loads(record["raw_response"]), example_model())
                 self.assertEqual(record["parsed_notations"], example_model()["notations"])
                 self.assertEqual(record["formula_markdown"], final[4])
+
+    def test_reported_q02_failures_preserve_answer_and_diagnostic_evidence(self):
+        for provider in ("ollama", "nebius"):
+            for name, raw, error in reported_q02_failure_cases():
+                with self.subTest(provider=provider, case=name), \
+                     tempfile.TemporaryDirectory() as directory:
+                    evidence = Path(directory) / "evidence"
+                    with patch("extraction_diagnostics.DIAGNOSTICS_DIR", evidence), \
+                         patch.dict("os.environ", {"THROUGHLINE_EXTRACTION_DIAGNOSTICS": "1"}):
+                        app = self.make_app(provider, raw)
+                        final = self.final_update(app, self.first_update(app))
+                    self.assertEqual(final[2:], self.errors)
+                    record_path, = evidence.glob("*.json")
+                    record = json.loads(record_path.read_text(encoding="utf-8"))
+                    self.assertEqual(record["raw_response"], raw)
+                    self.assertEqual(record["raw_response_repr"], repr(raw))
+                    self.assertEqual(record["stage"], "parse_failed")
+                    self.assertEqual(record["error_type"], error.__name__)
+                    self.assertNotIn("formula_markdown", record)
+                    if name == "escaped_json_tab_in_latex":
+                        self.assertTrue(any(
+                            e["loc"] == ["formulas", 0, "latex"] and "U+0009" in e["msg"]
+                            for e in record["validation_errors"]
+                        ))
+                    if name == "omitted_notations":
+                        self.assertTrue(any(
+                            e["loc"] == ["notations"] and e["type"] == "missing"
+                            for e in record["validation_errors"]
+                        ))
 
     def test_invalid_relationships_preserve_answer_and_valid_sections(self):
         for provider in ("ollama", "nebius"):

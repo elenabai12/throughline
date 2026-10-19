@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import unittest
 
+from pydantic import ValidationError
+
 from mental_model_validation import check_formula_source, validate_mental_model
 from phase2_live_adapter import parse_canonical_extraction, render_live_sidebar
 from test_phase2_canonical import example_model
@@ -91,7 +93,7 @@ class FormulaSourceWarningTests(unittest.TestCase):
             with self.subTest(latex=latex):
                 self.assertEqual(check_formula_source(latex), [])
 
-    def test_empty_notations_still_parse_and_render(self):
+    def test_empty_notations_are_allowed_but_omission_is_rejected(self):
         for omit in (False, True):
             with self.subTest(omit=omit):
                 data = example_model()
@@ -99,9 +101,13 @@ class FormulaSourceWarningTests(unittest.TestCase):
                     data.pop("notations")
                 else:
                     data["notations"] = []
-                parsed = parse_canonical_extraction(json.dumps(data))
-                self.assertEqual(parsed["notations"], [])
-                self.assertEqual(render_live_sidebar(parsed)[0], "*No notations extracted.*")
+                if omit:
+                    with self.assertRaises(ValidationError):
+                        parse_canonical_extraction(json.dumps(data))
+                else:
+                    parsed = parse_canonical_extraction(json.dumps(data))
+                    self.assertEqual(parsed["notations"], [])
+                    self.assertEqual(render_live_sidebar(parsed)[0], "*No notations extracted.*")
 
 
 if __name__ == "__main__":

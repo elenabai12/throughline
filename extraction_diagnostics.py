@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import tempfile
 
+from pydantic import ValidationError
+
 
 DIAGNOSTICS_DIR = Path(__file__).resolve().parent / ".throughline_diagnostics"
 
@@ -52,6 +54,10 @@ def parse_with_diagnostics(raw_content, parser, renderer):
             record["json_error_location"] = {
                 "line": error.lineno, "column": error.colno, "position": error.pos,
             }
+        elif isinstance(error, ValidationError):
+            record["validation_errors"] = error.errors(
+                include_input=False, include_context=False, include_url=False
+            )
         _save(record)
         raise
 

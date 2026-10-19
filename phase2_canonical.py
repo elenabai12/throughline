@@ -14,6 +14,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 
@@ -54,6 +55,19 @@ class FormulaEntry(BaseModel):
     latex: NonemptyText  # The ONLY authoritative LaTeX for this formula.
     interpretation: NonemptyText
 
+    @field_validator("latex", mode="before")
+    @classmethod
+    def reject_control_characters(cls, value):
+        # Run before whitespace stripping so leading/trailing tabs cannot vanish.
+        if isinstance(value, str):
+            controls = sorted({
+                f"U+{ord(char):04X}" for char in value
+                if ord(char) < 0x20 or 0x7F <= ord(char) <= 0x9F
+            })
+            if controls:
+                raise ValueError("LaTeX contains control characters: " + ", ".join(controls))
+        return value
+
 
 class ConceptRelation(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -70,7 +84,7 @@ class MentalModelV2(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     focus_id: NodeId
-    notations: list[NotationEntry] = Field(default_factory=list)
+    notations: list[NotationEntry]
     concepts: list[ConceptEntry] = Field(min_length=1)
     formulas: list[FormulaEntry] = Field(default_factory=list)
     relationships: list[ConceptRelation] = Field(default_factory=list)

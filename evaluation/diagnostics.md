@@ -46,7 +46,9 @@ The file records:
   with the actual generator output; this is not a browser screenshot or DOM dump.
 - `stage`: `rendered`, `parse_failed`, or `diagnostic_render_failed`. Parse failures
   retain the raw response, error type, and JSON line/column when available, but
-  cannot provide parsed fields. Exception text is deliberately not recorded.
+  cannot provide parsed fields. Canonical validation failures include
+  `validation_errors` with locations, types, and messages, excluding input values
+  and exception context. The full exception text is not recorded.
 
 Files contain no additional model calls. The optional renderer probe and file
 write are best effort; a failure does not replace parsed data or change the app's
@@ -60,7 +62,8 @@ the existing finish-reason check) also has no diagnostic record.
 1. **Model output:** Does the raw response omit `notations`, provide `[]`, or
    already contain damaged LaTeX? Compare it with the saved tutor answer. A
    notation omission at this stage is an extraction problem, not lost rendering.
-   The schema currently supplies an empty list for an omitted notation field.
+   The schema requires the notation field; `notations: []` remains valid, but
+   omitting the field now fails canonical validation.
 2. **Parsing:** Correct JSON encodes a single LaTeX backslash as `\\`. After one
    JSON decode the LaTeX string should have one backslash. Python repr displays
    that one backslash as `\\` too; the raw-response repr has another escaping
@@ -68,8 +71,12 @@ the existing finish-reason check) also has no diagnostic record.
    A single unescaped `\mathbb`, `\sum`, `\ell`, or `\sqrt` in raw JSON is invalid.
    Some underescaped sequences are legal JSON but wrong math: `\frac` starts
    with the form-feed escape `\f`, and `\right` starts with carriage return `\r`.
-   Look for these control characters in `latex_repr`. These are JSON decoding
-   semantics, not evidence that the parser arbitrarily removed a backslash.
+   Parsed LaTeX containing C0/C1 control characters is now rejected before
+   whitespace trimming. Inspect `raw_response_repr` and `validation_errors`
+   (for example, `U+0009`); failed validation has no accepted `parsed_latex`.
+   These are JSON decoding semantics, not evidence that the parser arbitrarily
+   removed a backslash. Literal unescaped control characters in raw JSON fail
+   even earlier, during JSON decoding.
 3. **Markdown:** If parsed LaTeX is correct but the formula Markdown changes it,
    investigate the renderer. Dollar delimiters wrapping a formula are expected;
    loss of a command is not. This instrumentation does not repair either case.

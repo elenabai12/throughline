@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from pydantic import ValidationError
+
 import extraction_diagnostics
 from extraction_diagnostics import parse_with_diagnostics
 from phase2_canonical_render import render_canonical_sidebar
@@ -37,6 +39,9 @@ class RepresentationReliabilityTests(unittest.TestCase):
                 data = extraction_fixture()
                 if state == "omitted":
                     data.pop("notations")
+                    with self.assertRaises(ValidationError):
+                        parse_canonical_extraction(json.dumps(data))
+                    continue
                 elif state == "empty":
                     data["notations"] = []
                 parsed = parse_canonical_extraction(json.dumps(data))
@@ -143,18 +148,19 @@ class ExtractionDiagnosticsTests(unittest.TestCase):
             self.assertNotIn("parsed_latex", record)
             self.assertNotIn("formula_markdown", record)
 
-    def test_legal_json_control_escapes_remain_visible_and_are_not_repaired(self):
+    def test_legal_json_control_escapes_are_recorded_and_rejected_without_repair(self):
         raw = json.dumps(extraction_fixture())
-        for command, control in (("frac", "\f"), ("right", "\r")):
+        for command in ("frac", "right"):
             with self.subTest(command=command):
                 underescaped = raw.replace("\\\\" + command, "\\" + command)
-                parsed = self.capture(underescaped)
-                expected = LATEX.replace("\\" + command, control + command[1:])
-                self.assertEqual(parsed["formulas"][0]["latex"], expected)
+                with self.assertRaises(ValidationError):
+                    self.capture(underescaped)
                 matching = [r for r in self.records() if r["raw_response"] == underescaped]
                 record, = matching
-                self.assertEqual(record["parsed_latex"][0]["latex_repr"], repr(expected))
-                self.assertIn(expected, record["formula_markdown"])
+                self.assertEqual(record["stage"], "parse_failed")
+                self.assertEqual(record["error_type"], "ValidationError")
+                self.assertEqual(record["raw_response_repr"], repr(underescaped))
+                self.assertNotIn("formula_markdown", record)
 
     def test_recording_failure_does_not_change_result_or_parse_exception(self):
         raw = json.dumps(extraction_fixture())
