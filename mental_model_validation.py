@@ -1,5 +1,6 @@
 
 import re
+import unicodedata
 
 # Maximum number of entries in each category
 LIMITS = {
@@ -178,6 +179,34 @@ def check_expectation_variables(latex: str) -> list[str]:
     return warnings
 
 
+def check_formula_source(latex: str) -> list[str]:
+    """Flag suspicious source characters without interpreting or changing math."""
+    warnings = []
+    invisible = sorted({
+        f"U+{ord(char):04X}" for char in latex
+        if unicodedata.category(char) == "Cf"
+    })
+    mathematical = sorted({
+        f"U+{ord(char):04X}" for char in latex
+        if (0x1D400 <= ord(char) <= 0x1D7FF  # Mathematical alphanumeric symbols.
+            or 0x2100 <= ord(char) <= 0x214F  # Letterlike symbols, including ell.
+            or 0x2070 <= ord(char) <= 0x209F  # Superscripts and subscripts.
+            or ord(char) in (0x00B2, 0x00B3, 0x00B9)
+            or (ord(char) > 127 and unicodedata.category(char) == "Sm"))
+    })
+    if invisible:
+        warnings.append(
+            "contains invisible Unicode format characters ("
+            + ", ".join(invisible) + "); review LaTeX source; no repair applied."
+        )
+    if mathematical:
+        warnings.append(
+            "contains Unicode mathematical typography ("
+            + ", ".join(mathematical) + "); review LaTeX source; no repair applied."
+        )
+    return warnings
+
+
 def validate_mental_model(data: dict) -> list[str]:
     """
     Check extracted mental-model content.
@@ -252,6 +281,8 @@ def validate_mental_model(data: dict) -> list[str]:
                 latex = item.get("latex", "")
 
                 if isinstance(latex, str) and latex.strip():
+                    for issue in check_formula_source(latex):
+                        warnings.append(f"{location}: {issue}")
                     latex = latex.strip()
 
                     

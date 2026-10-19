@@ -347,10 +347,31 @@ FORMULAS (maximum 2):
   inside concepts or relationships.
 - When comparing two mathematical quantities, include both definitions
   where they are needed and standard.
+- The latex field must contain actual LaTeX source, such as \mathbb{E}, \ell,
+  \sim, _{...}, and ^{...}, not Unicode mathematical typography.
+- Do not use Unicode mathematical alphanumeric symbols, Unicode
+  subscripts/superscripts, or zero-width characters inside latex fields.
+- In raw JSON, escape each LaTeX backslash as \\; after JSON parsing it must
+  be a single backslash. Example JSON formula field for zero-one classification:
+  {"latex": "L_D(h)=\\mathbb{E}_{(x,y)\\sim D}[\\mathbf{1}[h(x)\\ne y]]"}
+  This example illustrates encoding, not a formula to copy into every answer.
+- Use sums for discrete probability masses and integrals for continuous
+  probability densities. Do not interchange them or assume every distribution
+  has a density. Prefer expectation notation when the distribution type is
+  unspecified.
+- Put explanatory prose such as "(or ...)" in interpretation, not inside latex.
+  Do not splice alternative discrete/continuous definitions into one expression.
 
 NOTATIONS (maximum 4):
-- Only actual mathematical symbols used in this question, one per entry.
+- Extract relevant mathematical symbols from BOTH the student's question and
+  the tutor's explanation, one per entry.
+- Prioritize symbols needed to understand the focus concept and formulas;
+  include at most four notations, not every symbol that appears.
+- Use only symbols actually used in the supplied question or explanation.
+  Keep notation consistent with the tutor's explanation; do not invent symbols
+  or introduce new notation to fill the four slots.
 - Include a concise meaning for each. Never treat plain words as symbols.
+- Return notations: [] when no meaningful mathematical symbols are involved.
 
 RELATIONSHIPS:
 - A relationship is a meaningful directed logical dependency, mathematical
