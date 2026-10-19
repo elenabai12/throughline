@@ -1,0 +1,11 @@
+benchmark_version,run_id,app_entrypoint,commit,question_id,tutor_provider,tutor_model,extractor_provider,extractor_model,session_reset_confirmed,tutor_answer,sidebar_notations,sidebar_prerequisites,sidebar_formulas,sidebar_relationships,mathematical_correctness,explanation_relevance,prerequisite_relevance,notation_accuracy,relationship_quality,specific_errors,evaluator_notes,operational_notes
+1,,,,Q01,,,,,,,,,,,,,,,,,,
+1,,,,Q02,,,,,,,,,,,,,,,,,,
+1,,,,Q03,,,,,,,,,,,,,,,,,,
+1,,,,Q04,,,,,,,,,,,,,,,,,,
+1,,,,Q05,,,,,,,,,,,,,,,,,,
+1,,,,Q06,,,,,,,,,,,,,,,,,,
+1,,,,Q07,,,,,,,,,,,,,,,,,,
+1,,,,Q08,,,,,,,,,,,,,,,,,,
+1,,,,Q09,,,,,,,,,,,,,,,,,,
+1,,,,Q10,,,,,,,,,,,,,,,,,,
