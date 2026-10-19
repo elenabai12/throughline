@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 
 from phase2_canonical import MentalModelV2
 from phase2_live_adapter import parse_canonical_extraction, render_live_sidebar
+from extraction_diagnostics import parse_with_diagnostics
 from test_phase2_canonical import example_model
 
 
@@ -75,13 +76,15 @@ class AppWiringTests(unittest.TestCase):
         namespace = {
             "MentalModelV2": MentalModelV2,
             "parse_canonical_extraction": parse_canonical_extraction,
+            "parse_with_diagnostics": parse_with_diagnostics,
             "render_live_sidebar": render_live_sidebar,
             "EXTRACTOR_PROVIDER": "nebius",
             "OpenAI": FakeOpenAI,
             "os": SimpleNamespace(environ={"NEBIUS_API_KEY": "fake-offline-test-key"}),
         }
         exec(compile(ast.Module(body=functions, type_ignores=[]), "app_canonical.py", "exec"), namespace)
-        extracted = namespace["extract_current_mental_model"]("What is true error?", "Expected loss.")
+        with patch.dict(os.environ, {"THROUGHLINE_EXTRACTION_DIAGNOSTICS": "0"}):
+            extracted = namespace["extract_current_mental_model"]("What is true error?", "Expected loss.")
         sidebar = namespace["render_sidebar"](extracted)
         self.assertEqual(len(sidebar), 4)
         self.assertIn("True error definition", sidebar[2])

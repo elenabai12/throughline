@@ -19,3 +19,6 @@ concept_map*.json
 app_before_tools.py
 app_phase1_backup.py
 app_v1.py
+
+# Opt-in extraction evidence can contain private learner/model output.
+.throughline_diagnostics/

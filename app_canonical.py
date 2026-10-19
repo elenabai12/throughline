@@ -9,6 +9,7 @@ from ollama import chat as ollama_chat
 from mental_model_validation import validate_mental_model
 from phase2_canonical import MentalModelV2
 from phase2_live_adapter import parse_canonical_extraction, render_live_sidebar
+from extraction_diagnostics import parse_with_diagnostics
 
 
 import gradio as gr
@@ -433,7 +434,9 @@ Make all IDs globally unique. Be specific, clear, and concise.
 
     # Validate the V2 data contract. If only relationships fail, preserve
     # validated concepts/formulas and display a warning for the bad links.
-    return parse_canonical_extraction(raw_content)
+    return parse_with_diagnostics(
+        raw_content, parse_canonical_extraction, render_live_sidebar
+    )
 
 
 
