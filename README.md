@@ -15,7 +15,7 @@ Chat tutors give good explanations that are gone once the conversation scrolls. 
 - **Tutor:** a conversational agent built with the OpenAI Agents SDK, pointed at a local Qwen3 model, with conversation history kept in SQLite.
 - **Extractor:** after each answer, a second call pulls out a schema-validated mental model (notations, concepts, formulas).
 - **Validation:** `mental_model_validation.py` checks the extracted model for structural and mathematical consistency problems.
-- **Phase 2:** `phase2_*.py` and `app_canonical.py` add a canonical representation of concept relationships (logic flows) and render it in the sidebar.
+- **Phase 2:** `phase2_*.py` and `app_canonical.py` add a canonical representation of concept relationships and render it in the sidebar, including a **dependency graph** (`phase2_graph.py`): prerequisites on the left, what they build toward on the right, with typed, labelled arrows. It is plain inline SVG with no extra dependencies. Run `python app_canonical.py` to see it.
 - **Evaluation:** `evaluation/` holds a small manual benchmark (ten fixed introductory ML questions) and a diagnostics guide. It is a manual checklist, not an automated judge and not a claim of measured learning gains.
 
 ## Run it

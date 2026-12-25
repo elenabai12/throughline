@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from phase2_canonical import MentalModelV2
 from phase2_canonical_render import render_canonical_sidebar
+from phase2_graph import render_dependency_graph
 
 
 def parse_canonical_extraction(raw_content: str) -> dict:
@@ -38,12 +39,18 @@ def parse_canonical_extraction(raw_content: str) -> dict:
         return result
 
 
-def render_live_sidebar(data: dict) -> tuple[str, str, str, str]:
-    """Render canonical data, showing a warning when relationships were dropped."""
+def render_live_sidebar(data: dict) -> tuple[str, str, str, str, str]:
+    """Render canonical data, showing a warning when relationships were dropped.
+
+    Returns four Markdown sections (notations, prerequisites, formulas,
+    relationships) plus an HTML dependency graph as the fifth item.
+    """
     # Strip our UI-only flag before handing off to the strict V2 model.
     canonical = {key: value for key, value in data.items()
                  if key != "_relationships_invalid"}
     sections = list(render_canonical_sidebar(canonical))
     if data.get("_relationships_invalid"):
         sections[3] = "*Conceptual relationships could not be validated.*"
+    # The graph never sees invalid links: it shows a short notice instead.
+    sections.append(render_dependency_graph(data))
     return tuple(sections)

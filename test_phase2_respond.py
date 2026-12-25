@@ -32,12 +32,14 @@ class CanonicalRespondTests(unittest.TestCase):
         "*Identifying relevant concepts...*",
         "*Finding relevant formulas...*",
         "*Building conceptual relationships...*",
+        "<em>Building dependency graph...</em>",
     )
     errors = (
         "*Unable to extract notations.*",
         "*Unable to extract concepts.*",
         "*Unable to extract formulas.*",
         "*Unable to extract conceptual relationships.*",
+        "<em>Dependency graph unavailable.</em>",
     )
 
     @classmethod
@@ -128,7 +130,7 @@ class CanonicalRespondTests(unittest.TestCase):
 
     def final_update(self, app, generator):
         final = next(generator)
-        self.assertEqual(len(final), 6)
+        self.assertEqual(len(final), 7)
         self.assertEqual(final[:2], ("", self.expected_history))
         with self.assertRaises(StopIteration):
             next(generator)
@@ -226,6 +228,7 @@ class CanonicalRespondTests(unittest.TestCase):
                             "*Relevant concepts will appear here.*",
                             "*Related formulas will appear here.*",
                             "*Conceptual relationships will appear here.*",
+                            "<em>The dependency graph will appear after a question is answered.</em>",
                         )])
                         app.tutor_call.assert_not_called()
                         app.extraction_call.assert_not_called()

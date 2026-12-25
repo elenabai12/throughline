@@ -1,5 +1,6 @@
 
 import json
+import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -71,7 +72,8 @@ class TestExtractionFallback(unittest.TestCase):
         )
 
         # Mock Nebius so no real API request occurs.
-        with patch.object(app, "EXTRACTOR_PROVIDER", "nebius"):
+        with patch.dict(os.environ, {"NEBIUS_API_KEY": "fake-offline-key"}), \
+                patch.object(app, "EXTRACTOR_PROVIDER", "nebius"):
             with patch.object(app, "OpenAI") as mock_client:
                 mock_client.return_value.chat.completions.create.return_value = fake_response
 

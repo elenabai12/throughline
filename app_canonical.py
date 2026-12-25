@@ -307,6 +307,7 @@ def render_sidebar(data=None):
             "*Relevant concepts will appear here.*",
             "*Related formulas will appear here.*",
             "*Conceptual relationships will appear here.*",
+            "<em>The dependency graph will appear after a question is answered.</em>",
         )
     return render_live_sidebar(data)
 
@@ -486,6 +487,7 @@ def respond(message, history):
         "*Identifying relevant concepts...*",
         "*Finding relevant formulas...*",
         "*Building conceptual relationships...*",
+        "<em>Building dependency graph...</em>",
     )
 
     yield "", updated_history, *pending_sidebar
@@ -543,6 +545,7 @@ def respond(message, history):
             "*Unable to extract concepts.*",
             "*Unable to extract formulas.*",
             "*Unable to extract conceptual relationships.*",
+            "<em>Dependency graph unavailable.</em>",
         )
 
     extraction_time = time.perf_counter() - extraction_start
@@ -570,6 +573,7 @@ initial_notations = "*Ask a question to see relevant notations.*"
 initial_concepts = "*Relevant concepts will appear here.*"
 initial_formulas = "*Related formulas will appear here.*"
 initial_relationships = "*Conceptual relationships will appear here.*"
+initial_graph = "<em>The dependency graph will appear after a question is answered.</em>"
 
 
 SIDEBAR_CSS = """
@@ -596,6 +600,7 @@ SIDEBAR_CSS = """
 #notations-heading,
 #concepts-heading,
 #formulas-heading,
+#graph-heading,
 #relationships-heading {
     margin-top: 22px !important;
     margin-bottom: 10px !important;
@@ -667,6 +672,9 @@ with gr.Blocks(title="AI Study Tutor") as demo:
                 latex_delimiters=LATEX_DELIMITERS,
             )
 
+            gr.Markdown("### Dependency Graph", elem_id="graph-heading")
+            graph_display = gr.HTML(initial_graph)
+
             gr.Markdown("### Conceptual Relationships",elem_id="relationships-heading",)
             relationships_display = gr.Markdown(
                 initial_relationships,
@@ -681,7 +689,8 @@ with gr.Blocks(title="AI Study Tutor") as demo:
         notations_display,
         concepts_display,
         formulas_display,
-        relationships_display
+        relationships_display,
+        graph_display,
     ]
 
     message.submit(

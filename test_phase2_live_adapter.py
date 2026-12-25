@@ -14,7 +14,7 @@ class LiveAdapterTests(unittest.TestCase):
         result = parse_canonical_extraction(json.dumps(example_model()))
         self.assertNotIn("_relationships_invalid", result)
         sections = render_live_sidebar(result)
-        self.assertEqual(len(sections), 4)
+        self.assertEqual(len(sections), 5)
         self.assertIn("$D$", sections[0])
         self.assertIn("Expected value", sections[1])
         self.assertIn("True error definition", sections[2])

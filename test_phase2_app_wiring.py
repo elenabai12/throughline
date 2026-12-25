@@ -86,7 +86,7 @@ class AppWiringTests(unittest.TestCase):
         with patch.dict(os.environ, {"THROUGHLINE_EXTRACTION_DIAGNOSTICS": "0"}):
             extracted = namespace["extract_current_mental_model"]("What is true error?", "Expected loss.")
         sidebar = namespace["render_sidebar"](extracted)
-        self.assertEqual(len(sidebar), 4)
+        self.assertEqual(len(sidebar), 5)
         self.assertIn("True error definition", sidebar[2])
         self.assertIn("True error → True error definition", sidebar[3])
         self.assertEqual(len(requests), 1)
