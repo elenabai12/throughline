@@ -579,8 +579,8 @@ initial_graph = "<em>The dependency graph will appear after a question is answer
 SIDEBAR_CSS = """
 #mental-model-panel {
     display: block !important;
-    height: 520px;
-    max-height: 520px;
+    height: 640px;
+    max-height: 640px;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
@@ -626,7 +626,7 @@ with gr.Blocks(title="AI Study Tutor") as demo:
         with gr.Column(scale=3):
             chat = gr.Chatbot(
                 label="Tutor",
-                height=520,
+                height=640,
                 latex_delimiters=LATEX_DELIMITERS,
             )
 
@@ -647,6 +647,9 @@ with gr.Blocks(title="AI Study Tutor") as demo:
                 "## Current Mental Model",
                 elem_id="model-title",
             )
+
+            gr.Markdown("### Dependency Graph", elem_id="graph-heading")
+            graph_display = gr.HTML(initial_graph)
 
             gr.Markdown(
                 "### Notations",
@@ -671,9 +674,6 @@ with gr.Blocks(title="AI Study Tutor") as demo:
                 initial_formulas,
                 latex_delimiters=LATEX_DELIMITERS,
             )
-
-            gr.Markdown("### Dependency Graph", elem_id="graph-heading")
-            graph_display = gr.HTML(initial_graph)
 
             gr.Markdown("### Conceptual Relationships",elem_id="relationships-heading",)
             relationships_display = gr.Markdown(

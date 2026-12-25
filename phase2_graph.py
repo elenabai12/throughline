@@ -49,10 +49,10 @@ RELATION_COLOR = {
 }
 
 # Node geometry.
-NODE_W = 150
+NODE_W = 140
 LINE_H = 17
 NODE_PAD_Y = 14
-COL_GAP = 74
+COL_GAP = 96
 ROW_GAP = 26
 MARGIN = 18
 SAME_LAYER_BULGE = 54
@@ -111,10 +111,10 @@ def build_graph(model: MentalModelV2) -> tuple[list[GraphNode], list[GraphEdge]]
     linked = {e.source for e in edges} | {e.target for e in edges}
     for node in nodes:
         node.linked = node.id in linked
-        wrapped = textwrap.wrap(node.label, width=17, break_long_words=True) or [node.label]
+        wrapped = textwrap.wrap(node.label, width=15, break_long_words=True) or [node.label]
         if len(wrapped) > 3:
             wrapped = wrapped[:3]
-            wrapped[-1] = wrapped[-1][:15].rstrip() + "…"
+            wrapped[-1] = wrapped[-1][:13].rstrip() + "…"
         node.lines = wrapped
         node.h = NODE_PAD_Y * 2 + LINE_H * len(wrapped)
     return nodes, edges
@@ -210,7 +210,7 @@ def _node_svg(node: GraphNode) -> str:
     for i, line in enumerate(node.lines):
         text_lines.append(
             f'<text x="{node.x + NODE_W / 2:.1f}" y="{first_y + i * LINE_H:.1f}" '
-            f'text-anchor="middle" font-size="13.5" font-weight="{weight}" '
+            f'text-anchor="middle" font-size="15" font-weight="{weight}" '
             f'fill="{ink}">{_esc(line)}</text>'
         )
     kind = "formula" if node.kind == "formula" else node.role + " concept"
@@ -258,7 +258,7 @@ def _edge_svg(edge: GraphEdge, nodes: dict[str, GraphNode]) -> tuple[str, float]
     svg = (
         f'<g class="tlg-edge"><title>{_esc(stored)}\n{_esc(edge.rationale)}</title>'
         f'<path d="{path}" fill="none" stroke="{color}" stroke-width="2"{dash}{marker}/>'
-        f'<text x="{mx:.1f}" y="{my - 5:.1f}" text-anchor="middle" font-size="11" '
+        f'<text x="{mx:.1f}" y="{my - 5:.1f}" text-anchor="middle" font-size="13" '
         f'font-weight="600" fill="{color}" stroke="var(--background-fill-primary, #ffffff)" '
         f'stroke-width="4" paint-order="stroke" stroke-linejoin="round">{label}</text></g>'
     )
@@ -268,7 +268,7 @@ def _edge_svg(edge: GraphEdge, nodes: dict[str, GraphNode]) -> tuple[str, float]
 def _legend(edges: list[GraphEdge], has_unlinked: bool) -> str:
     chip = (
         "display:inline-flex;align-items:center;gap:6px;margin:2px 14px 2px 0;"
-        "font-size:12px;color:var(--body-text-color-subdued,#555)"
+        "font-size:12px;color:var(--body-text-color,#333)"
     )
     items = []
     for kind in dict.fromkeys(e.type for e in edges):
@@ -344,7 +344,7 @@ def render_dependency_graph(data: MentalModelV2 | dict | None) -> str:
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.0f} {height:.0f}" '
         f'role="img" aria-label="{_esc(summary)}" '
-        f'style="width:100%;min-width:{min(width, 480):.0f}px;height:auto;display:block;'
+        f'style="width:100%;height:auto;display:block;'
         f'font-family:inherit">'
         f"<defs>{markers}</defs>"
         + "".join(edge_parts)
@@ -355,7 +355,7 @@ def render_dependency_graph(data: MentalModelV2 | dict | None) -> str:
     return (
         '<div class="tlg" style="overflow-x:auto">'
         f"{svg}{legend}"
-        '<div style="margin-top:4px;font-size:12px;color:var(--body-text-color-subdued,#777)">'
+        '<div style="margin-top:4px;font-size:12px;color:var(--body-text-color,#444)">'
         "Hover an arrow or box for the reason. Links are proposed by the model "
         "and checked for structure, not for mathematical truth.</div></div>"
     )
