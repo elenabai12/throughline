@@ -22,3 +22,6 @@ app_v1.py
 
 # Opt-in extraction evidence can contain private learner/model output.
 .throughline_diagnostics/
+
+# Keep the example env file tracked
+!.env.example
